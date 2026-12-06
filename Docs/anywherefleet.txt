@@ -1,0 +1,14 @@
+{
+    "Compute": {
+        "FleetId": "fleet-9a8876f4-499a-45db-9524-10be79f38402",
+        "FleetArn": "arn:aws:gamelift:ap-southeast-1:322473970421:fleet/fleet-9a8876f4-499a-45db-9524-10be79f38402",
+        "ComputeName": "DesktopPC",
+        "ComputeArn": "arn:aws:gamelift:ap-southeast-1:322473970421:compute/DesktopPC",
+        "IpAddress": "10.26.67.198",
+        "ComputeStatus": "Active",
+        "Location": "custom-xing-desktop",
+        "CreationTime": "2026-12-01T19:07:22.405000+08:00",
+        "GameLiftServiceSdkEndpoint": "wss://ap-southeast-1.api.amazongamelift.com",
+        "GameLiftAgentEndpoint": "wss://ap-southeast-1.process-manager-api.amazongamelift.com"
+    }
+}
