@@ -22,6 +22,7 @@ protected:
 	TObjectPtr<UAPIData> APIData;
 	
 	bool ContainsError(const TSharedPtr<FJsonObject>& JsonObject) const;
-	
 	void DumpMetaData(const TSharedPtr<FJsonObject>& JsonObject) const;
+	
+	FString SerializeJsonContent(const TMap<FString, FString>& Params);
 };

@@ -1,6 +1,11 @@
 ﻿#include "UI/HTTP/HTTPRequestTypes.h"
 #include "DedicatedServers/DedicatedServers.h"
 
+namespace HTTPStatusMessages
+{
+	const FString BadRequest = TEXT("Bad Request");
+}
+
 void FDSMetaData::Dump() const
 {
 	UE_LOG(LogDedicatedServers, Log, TEXT("HTTP Request Metadata:"));
@@ -21,4 +26,45 @@ void FDSListFleetsResponse::Dump() const
 	{
 		UE_LOG(LogDedicatedServers, Log, TEXT("Next Token: %s"), *NextToken);
 	}
+}
+
+void FDSGameSession::Dump() const
+{
+	UE_LOG(LogDedicatedServers, Log, TEXT("Game Session Details:"));
+	UE_LOG(LogDedicatedServers, Log, TEXT("Creation Time: %s"), *CreationTime);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Creator ID: %s"), *CreatorId);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Current Player Session Count: %d"), CurrentPlayerSessionCount);
+	UE_LOG(LogDedicatedServers, Log, TEXT("DNS Name: %s"), *DnsName);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Fleet ARN: %s"), *FleetArn);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Fleet ID: %s"), *FleetId);
+	for (const auto& GameProperty : GameProperties)
+	{
+		UE_LOG(LogDedicatedServers, Log, TEXT("Game Property: %s = %s"), *GameProperty.Key, *GameProperty.Value);
+	}
+	UE_LOG(LogDedicatedServers, Log, TEXT("Game Session Data: %s"), *GameSessionData);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Game Session ID: %s"), *GameSessionId);
+	UE_LOG(LogDedicatedServers, Log, TEXT("IP Address: %s"), *IpAddress);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Location: %s"), *Location);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Matchmaker Data: %s"), *MatchmakerData);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Maximum Player Session Count: %d"), MaximumPlayerSessionCount);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Name: %s"), *Name);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Player Session Creation Policy: %s"), *PlayerSessionCreationPolicy);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Port: %s"), *Port);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Status: %s"), *Status);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Status Reason: %s"), *StatusReason);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Termination Time: %s"), *TerminationTime);
+}
+
+void FDSPlayerSession::Dump() const
+{
+	UE_LOG(LogDedicatedServers, Log, TEXT("Player Session Details:"));
+	UE_LOG(LogDedicatedServers, Log, TEXT("Creation Time: %s"), *CreationTime);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Fleet ID: %s"), *FleetId);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Game Session ID: %s"), *GameSessionId);
+	UE_LOG(LogDedicatedServers, Log, TEXT("IP Address: %s"), *IpAddress);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Player ID: %s"), *PlayerId);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Player Session ID: %s"), *PlayerSessionId);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Port: %d"), Port);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Status: %s"), *Status);
+	UE_LOG(LogDedicatedServers, Log, TEXT("Termination Time: %s"), *TerminationTime);
 }
