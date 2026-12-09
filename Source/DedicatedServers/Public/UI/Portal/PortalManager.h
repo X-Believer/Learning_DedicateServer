@@ -5,9 +5,8 @@
 #include "CoreMinimal.h"
 #include "Interfaces/IHttpRequest.h"
 #include "UI/HTTP/HTTPRequestManager.h"
+#include "UI/HTTP/HTTPRequestTypes.h"
 #include "PortalManager.generated.h"
-
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FBroadcastJoinGameSessionMessgae, const FString&, StatusMessage, bool, bShouldResetJoinGameButton);
 
 /**
  * 
@@ -20,17 +19,31 @@ class DEDICATEDSERVERS_API UPortalManager : public UHTTPRequestManager
 public:
 	
 	UPROPERTY(BlueprintAssignable)
-	FBroadcastJoinGameSessionMessgae BroadcastJoinGameSessionMessage;
+	FAPIStatusMessage SignUpStatusMessageDelegate;
 	
-	void JoinGameSession();
+	UPROPERTY(BlueprintAssignable)
+	FAPIStatusMessage ConfirmSignUpStatusMessageDelegate;
+	
+	UPROPERTY(BlueprintAssignable)
+	FAPIStatusMessage SignInStatusMessageDelegate;
+	
+	UPROPERTY(BlueprintAssignable)
+	FOnAPIRequestSucceeded OnSignUpSucceeded;
+	
+	UPROPERTY(BlueprintAssignable)
+	FOnAPIRequestSucceeded OnConfirmSignUpSucceeded;
+	
+	void SignIn(const FString& Username, const FString& Password);
+	void SignUp(const FString& Username, const FString& Password, const FString& Email);
+	void ConfirmSignUp(const FString& ConfirmationCode);
+	UFUNCTION()
+	void QuitGame();
+	
+	FDSSignUpResponse LastSignUpResponse;
+	FString LastUsername;
 	
 private:
-	
-	void FindOrCreateGameSession_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful);
-	void CreatePlayerSession_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful);
-	FString GetUniquePlayerId() const;
-	void HandleGameSessionStatus(const FString& Status, const FString& SessionId);
-	void TryCreatePlayerSession(const FString& PlayerId, const FString& GameSessionId);
-	
-	FTimerHandle CreateSessionTimer;
+	void SignUp_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful);
+	void SignIn_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful);
+	void Confirm_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful);
 };

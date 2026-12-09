@@ -2,114 +2,35 @@
 
 
 #include "UI/Portal/PortalManager.h"
-#include "GameplayTags/DedicatedServersTags.h"
+
 #include "HttpModule.h"
 #include "JsonObjectConverter.h"
 #include "Data/API/APIData.h"
-#include "GameFramework/PlayerState.h"
+#include "GameplayTags/DedicatedServersTags.h"
+#include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Kismet/GameplayStatics.h"
 #include "UI/HTTP/HTTPRequestTypes.h"
 
-void UPortalManager::JoinGameSession()
+
+void UPortalManager::SignIn(const FString& Username, const FString& Password)
 {
-	BroadcastJoinGameSessionMessage.Broadcast(TEXT("Searching for game session..."), false);
 	check(APIData);
-	
+	SignInStatusMessageDelegate.Broadcast(TEXT("Signing in..."), false);
 	TSharedRef<IHttpRequest> Request = FHttpModule::Get().CreateRequest();
 	if (!Request->OnProcessRequestComplete().IsBoundToObject(this))
 	{
-		Request->OnProcessRequestComplete().BindUObject(this, &ThisClass::FindOrCreateGameSession_Response);
+		Request->OnProcessRequestComplete().BindUObject(this, &ThisClass::SignIn_Response);
 	}
-	const FString APIUrl = APIData->GetAPIEndPoint(DedicatedServersTags::GameSessionsAPI::FindOrCreateGameSession);
-	Request->SetURL(APIUrl);
-	Request->SetVerb(TEXT("POST"));
-	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
-	Request->ProcessRequest();
-	
-}
-
-void UPortalManager::FindOrCreateGameSession_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful)
-{
-	if (!bWasSuccessful)
-	{
-		BroadcastJoinGameSessionMessage.Broadcast(HTTPStatusMessages::BadRequest, true);
-		return;
-	}
-	
-	TSharedPtr<FJsonObject> JsonObject;
-	TSharedRef<TJsonReader<>> JsonReader = TJsonReaderFactory<>::Create(Response->GetContentAsString());
-	if (FJsonSerializer::Deserialize(JsonReader, JsonObject))
-	{
-		if (ContainsError(JsonObject))
-		{
-			BroadcastJoinGameSessionMessage.Broadcast(HTTPStatusMessages::BadRequest, true);
-		}
-		
-		FDSGameSession GameSession;
-		FJsonObjectConverter::JsonObjectToUStruct(JsonObject.ToSharedRef(), &GameSession);
-		
-		const FString GameSessionId = GameSession.GameSessionId;
-		const FString GameSessionStatus = GameSession.Status;
-		HandleGameSessionStatus(GameSessionStatus, GameSessionId);
-	}
-}
-
-FString UPortalManager::GetUniquePlayerId() const
-{
-	APlayerController* LocalPlayerController = GEngine->GetFirstLocalPlayerController(GetWorld());
-	if (IsValid(LocalPlayerController))
-	{
-		APlayerState* LocalPlayerState = LocalPlayerController->GetPlayerState<APlayerState>();
-		if (IsValid(LocalPlayerState) && LocalPlayerState->GetUniqueId().IsValid())
-		{
-			return TEXT("Player_" + FString::FromInt(LocalPlayerState->GetUniqueID()));
-		}
-	}
-	
-	return FString();
-}
-
-void UPortalManager::HandleGameSessionStatus(const FString& Status, const FString& SessionId)
-{
-	if (Status.Equals(TEXT("ACTIVE"), ESearchCase::IgnoreCase))
-	{
-		BroadcastJoinGameSessionMessage.Broadcast(TEXT("Successfully joined game session. Creating a player session..."), true);
-		TryCreatePlayerSession(GetUniquePlayerId(), SessionId);
-	}
-	else if (Status.Equals(TEXT("ACTIVATING"), ESearchCase::IgnoreCase))
-	{
-		FTimerDelegate CreateSessionDelegate;
-		CreateSessionDelegate.BindLambda([this]()
-		{
-			JoinGameSession();
-		});
-		APlayerController* LocalPlayerController = GEngine->GetFirstLocalPlayerController(GetWorld());
-		if (IsValid(LocalPlayerController))
-		{
-			LocalPlayerController->GetWorldTimerManager().SetTimer(CreateSessionTimer, CreateSessionDelegate, .5f, false);
-		}
-	}
-	else
-	{
-		BroadcastJoinGameSessionMessage.Broadcast(HTTPStatusMessages::BadRequest, true);
-	}
-}
-
-void UPortalManager::TryCreatePlayerSession(const FString& PlayerId, const FString& GameSessionId)
-{
-	check(APIData);
-    	
-	TSharedRef<IHttpRequest> Request = FHttpModule::Get().CreateRequest();
-	Request->OnProcessRequestComplete().BindUObject(this, &ThisClass::CreatePlayerSession_Response);
-	const FString APIUrl = APIData->GetAPIEndPoint(DedicatedServersTags::GameSessionsAPI::CreatePlayerSession);
+	const FString APIUrl = APIData->GetAPIEndPoint(DedicatedServersTags::PortalAPI::SignIn);
 	Request->SetURL(APIUrl);
 	Request->SetVerb(TEXT("POST"));
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
 	
+	LastUsername = Username;
 	TMap<FString, FString> Params = {
-		{ TEXT("playerId"), PlayerId },
-		{ TEXT("gameSessionId"), GameSessionId }
+		{ TEXT("username"), Username },
+		{ TEXT("password"), Password }
 	};
 	const FString SerializedContent = SerializeJsonContent(Params);
 	
@@ -117,38 +38,147 @@ void UPortalManager::TryCreatePlayerSession(const FString& PlayerId, const FStri
 	Request->ProcessRequest();
 }
 
-void UPortalManager::CreatePlayerSession_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful)
+void UPortalManager::SignIn_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful)
 {
 	if (!bWasSuccessful)
 	{
-		BroadcastJoinGameSessionMessage.Broadcast(HTTPStatusMessages::BadRequest, true);
+		SignInStatusMessageDelegate.Broadcast(HTTPStatusMessages::BadRequest, true);
 		return;
 	}
-	
 	TSharedPtr<FJsonObject> JsonObject;
 	TSharedRef<TJsonReader<>> JsonReader = TJsonReaderFactory<>::Create(Response->GetContentAsString());
 	if (FJsonSerializer::Deserialize(JsonReader, JsonObject))
 	{
 		if (ContainsError(JsonObject))
 		{
-			BroadcastJoinGameSessionMessage.Broadcast(HTTPStatusMessages::BadRequest, true);
+			SignInStatusMessageDelegate.Broadcast(HTTPStatusMessages::BadRequest, true);
+			return;
 		}
 		
-		FDSPlayerSession PlayerSession;
-		FJsonObjectConverter::JsonObjectToUStruct(JsonObject.ToSharedRef(), &PlayerSession);
-		PlayerSession.Dump();
-		
-		APlayerController* LocalPlayerController = GEngine->GetFirstLocalPlayerController(GetWorld());
-		if (IsValid(LocalPlayerController))
+		FDSInitiateAuthResponse InitiateAuthResponse;
+		FJsonObjectConverter::JsonObjectToUStruct(JsonObject.ToSharedRef(), &InitiateAuthResponse);
+		InitiateAuthResponse.Dump();
+	}
+	else
+	{
+		SignInStatusMessageDelegate.Broadcast(HTTPStatusMessages::BadRequest, true);
+	}
+}
+
+void UPortalManager::SignUp(const FString& Username, const FString& Password, const FString& Email)
+{
+	check(APIData);
+	SignUpStatusMessageDelegate.Broadcast(TEXT("Signing up..."), false);
+	TSharedRef<IHttpRequest> Request = FHttpModule::Get().CreateRequest();
+	if (!Request->OnProcessRequestComplete().IsBoundToObject(this))
+	{
+		Request->OnProcessRequestComplete().BindUObject(this, &ThisClass::SignUp_Response);
+	}
+	const FString APIUrl = APIData->GetAPIEndPoint(DedicatedServersTags::PortalAPI::SignUp);
+	Request->SetURL(APIUrl);
+	Request->SetVerb(TEXT("POST"));
+	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+	
+	LastUsername = Username;
+	TMap<FString, FString> Params = {
+		{ TEXT("username"), Username },
+		{ TEXT("password"), Password },
+		{ TEXT("email"), Email }
+	};
+	const FString SerializedContent = SerializeJsonContent(Params);
+	
+	Request->SetContentAsString(SerializedContent);
+	Request->ProcessRequest();
+}
+
+void UPortalManager::SignUp_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful)
+{
+	if (!bWasSuccessful)
+	{
+		SignUpStatusMessageDelegate.Broadcast(HTTPStatusMessages::BadRequest, true);
+		return;
+	}
+	TSharedPtr<FJsonObject> JsonObject;
+	TSharedRef<TJsonReader<>> JsonReader = TJsonReaderFactory<>::Create(Response->GetContentAsString());
+	if (FJsonSerializer::Deserialize(JsonReader, JsonObject))
+	{
+		if (ContainsError(JsonObject))
 		{
-			FInputModeGameOnly InputModeData;
-			LocalPlayerController->SetInputMode(InputModeData);
-			LocalPlayerController->SetShowMouseCursor(false);
+			SignUpStatusMessageDelegate.Broadcast(HTTPStatusMessages::BadRequest, true);
+			return;
 		}
 		
-		
-		const FString IpAndPort = PlayerSession.IpAddress + TEXT(":") + FString::FromInt(PlayerSession.Port);
-		const FName Address(*IpAndPort);
-		UGameplayStatics::OpenLevel(this, Address);
+		FJsonObjectConverter::JsonObjectToUStruct(JsonObject.ToSharedRef(), &LastSignUpResponse);
+		OnSignUpSucceeded.Broadcast();
+	}
+	else
+	{
+		SignUpStatusMessageDelegate.Broadcast(HTTPStatusMessages::BadRequest, true);
+	}
+}
+
+void UPortalManager::ConfirmSignUp(const FString& ConfirmationCode)
+{
+	check(APIData);
+	ConfirmSignUpStatusMessageDelegate.Broadcast(TEXT("Confirming sign up..."), false);
+	TSharedRef<IHttpRequest> Request = FHttpModule::Get().CreateRequest();
+	if (!Request->OnProcessRequestComplete().IsBoundToObject(this))
+	{
+		Request->OnProcessRequestComplete().BindUObject(this, &ThisClass::Confirm_Response);
+	}
+	const FString APIUrl = APIData->GetAPIEndPoint(DedicatedServersTags::PortalAPI::ConfirmSignUp);
+	Request->SetURL(APIUrl);
+	Request->SetVerb(TEXT("PUT"));
+	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+	
+	TMap<FString, FString> Params = {
+		{ TEXT("username"), LastUsername },
+		{ TEXT("confirmationCode"), ConfirmationCode },
+	};
+	const FString SerializedContent = SerializeJsonContent(Params);
+	
+	Request->SetContentAsString(SerializedContent);
+	Request->ProcessRequest();
+}
+
+void UPortalManager::Confirm_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful)
+{
+	if (!bWasSuccessful)
+	{
+		ConfirmSignUpStatusMessageDelegate.Broadcast(HTTPStatusMessages::BadRequest, true);
+		return;
+	}
+	TSharedPtr<FJsonObject> JsonObject;
+	TSharedRef<TJsonReader<>> JsonReader = TJsonReaderFactory<>::Create(Response->GetContentAsString());
+	if (FJsonSerializer::Deserialize(JsonReader, JsonObject))
+	{
+		if (ContainsError(JsonObject))
+		{
+			if (JsonObject->HasField(TEXT("name")))
+			{
+				FString ErrorMessage = JsonObject->GetStringField(TEXT("name"));
+				if (ErrorMessage.Equals(TEXT("CodeMismatchException"), ESearchCase::IgnoreCase))
+				{
+					ConfirmSignUpStatusMessageDelegate.Broadcast("Invalid confirmation code.", true);
+					return;
+				}
+				ConfirmSignUpStatusMessageDelegate.Broadcast(ErrorMessage, true);
+			}
+			ConfirmSignUpStatusMessageDelegate.Broadcast(HTTPStatusMessages::BadRequest, true);
+			return;
+		}
+		OnConfirmSignUpSucceeded.Broadcast();
+	}
+	else
+	{
+		ConfirmSignUpStatusMessageDelegate.Broadcast(HTTPStatusMessages::BadRequest, true);
+	}
+}
+void UPortalManager::QuitGame()
+{
+	APlayerController* LocalPlayerController = GEngine->GetFirstLocalPlayerController(GetWorld());
+	if (IsValid(LocalPlayerController))
+	{
+		UKismetSystemLibrary::QuitGame(this, LocalPlayerController, EQuitPreference::Quit, false);
 	}
 }

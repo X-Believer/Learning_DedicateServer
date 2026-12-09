@@ -18,7 +18,7 @@ bool UHTTPRequestManager::ContainsError(const TSharedPtr<FJsonObject>& JsonObjec
 		return true;
 	}
 		
-	if (JsonObject->HasField(TEXT("fault")))
+	if (JsonObject->HasField(TEXT("fault")) || JsonObject->HasField(TEXT("$fault")))
 	{
 		FString ErrorType = JsonObject->HasField(TEXT("name")) ? JsonObject->GetStringField(TEXT("name")) : TEXT("Unknown fault");
 		UE_LOG(LogDedicatedServers, Error, TEXT("Error Type: %s"), *ErrorType);
