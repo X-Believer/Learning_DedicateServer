@@ -21,9 +21,9 @@ public:
 	UPROPERTY(BlueprintAssignable)
 	FAPIStatusMessage BroadcastJoinGameSessionMessage;
 	
-private:
-	
 	void JoinGameSession();
+	
+private:
 	
 	void FindOrCreateGameSession_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful);
 	void CreatePlayerSession_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful);

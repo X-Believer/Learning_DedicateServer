@@ -10,7 +10,10 @@
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Kismet/GameplayStatics.h"
+#include "Player/DSLocalPlayerSubsystem.h"
 #include "UI/HTTP/HTTPRequestTypes.h"
+#include "UI/Interfaces/HUDManagement.h"
+#include "GameFramework/HUD.h"
 
 
 void UPortalManager::SignIn(const FString& Username, const FString& Password)
@@ -58,6 +61,27 @@ void UPortalManager::SignIn_Response(FHttpRequestPtr Request, FHttpResponsePtr R
 		FDSInitiateAuthResponse InitiateAuthResponse;
 		FJsonObjectConverter::JsonObjectToUStruct(JsonObject.ToSharedRef(), &InitiateAuthResponse);
 		InitiateAuthResponse.Dump();
+		
+		APlayerController* LocalPlayerController = GEngine->GetFirstLocalPlayerController(GetWorld());
+		if (IsValid(LocalPlayerController))
+		{
+			ULocalPlayer* LocalPlayer = LocalPlayerController->GetLocalPlayer();
+			if (IsValid(LocalPlayer))
+			{
+				UDSLocalPlayerSubsystem* LocalPlayerSubsystem = GetLocalPlayerSubsystem();
+				if (IsValid(LocalPlayerSubsystem))
+				{
+					LocalPlayerSubsystem->InitializeTokens(InitiateAuthResponse.AuthenticationResult, this);
+					LocalPlayerSubsystem->Username = LastUsername;
+					LocalPlayerSubsystem->Email = InitiateAuthResponse.Email;
+				}
+				
+				if (IHUDManagement* HUDManagement = Cast<IHUDManagement>(LocalPlayerController->GetHUD()))
+				{
+					HUDManagement->OnSignIn();
+				}
+			}
+		}
 	}
 	else
 	{
@@ -174,6 +198,100 @@ void UPortalManager::Confirm_Response(FHttpRequestPtr Request, FHttpResponsePtr 
 		ConfirmSignUpStatusMessageDelegate.Broadcast(HTTPStatusMessages::BadRequest, true);
 	}
 }
+
+void UPortalManager::RefreshToken(const FString& RefreshToken)
+{
+	check(APIData);
+	TSharedRef<IHttpRequest> Request = FHttpModule::Get().CreateRequest();
+	if (!Request->OnProcessRequestComplete().IsBoundToObject(this))
+	{
+		Request->OnProcessRequestComplete().BindUObject(this, &ThisClass::RefreshToken_Response);
+	}
+	const FString APIUrl = APIData->GetAPIEndPoint(DedicatedServersTags::PortalAPI::SignIn);
+	Request->SetURL(APIUrl);
+	Request->SetVerb(TEXT("POST"));
+	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+	
+	TMap<FString, FString> Params = {
+		{ TEXT("refreshToken"),  RefreshToken}
+	};
+	const FString SerializedContent = SerializeJsonContent(Params);
+	
+	Request->SetContentAsString(SerializedContent);
+	Request->ProcessRequest();
+}
+
+void UPortalManager::RefreshToken_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful)
+{
+	if (!bWasSuccessful) return;
+	TSharedPtr<FJsonObject> JsonObject;
+	TSharedRef<TJsonReader<>> JsonReader = TJsonReaderFactory<>::Create(Response->GetContentAsString());
+	if (FJsonSerializer::Deserialize(JsonReader, JsonObject))
+	{
+		if (ContainsError(JsonObject)) return;
+		
+		FDSInitiateAuthResponse InitiateAuthResponse;
+		FJsonObjectConverter::JsonObjectToUStruct(JsonObject.ToSharedRef(), &InitiateAuthResponse);
+		InitiateAuthResponse.Dump();
+		
+		APlayerController* LocalPlayerController = GEngine->GetFirstLocalPlayerController(GetWorld());
+		if (IsValid(LocalPlayerController))
+		{
+			ULocalPlayer* LocalPlayer = LocalPlayerController->GetLocalPlayer();
+			if (IsValid(LocalPlayer))
+			{
+				UDSLocalPlayerSubsystem* LocalPlayerSubsystem = GetLocalPlayerSubsystem();
+				if (IsValid(LocalPlayerSubsystem))
+				{
+					LocalPlayerSubsystem->UpdateTokens(InitiateAuthResponse.AuthenticationResult.AccessToken, InitiateAuthResponse.AuthenticationResult.IdToken);
+				}
+			}
+		}
+	}
+}
+
+void UPortalManager::SignOut(const FString& AccessToken)
+{
+	check(APIData);
+	TSharedRef<IHttpRequest> Request = FHttpModule::Get().CreateRequest();
+	if (!Request->OnProcessRequestComplete().IsBoundToObject(this))
+	{
+		Request->OnProcessRequestComplete().BindUObject(this, &ThisClass::SignOut_Response);
+	}
+	const FString APIUrl = APIData->GetAPIEndPoint(DedicatedServersTags::PortalAPI::SignOut);
+	Request->SetURL(APIUrl);
+	Request->SetVerb(TEXT("POST"));
+	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+	
+	TMap<FString, FString> Params = {
+		{ TEXT("accessToken"),  AccessToken}
+	};
+	const FString SerializedContent = SerializeJsonContent(Params);
+	
+	Request->SetContentAsString(SerializedContent);
+	Request->ProcessRequest();
+}
+
+void UPortalManager::SignOut_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful)
+{
+	if (!bWasSuccessful) return;
+	
+	TSharedPtr<FJsonObject> JsonObject;
+	TSharedRef<TJsonReader<>> JsonReader = TJsonReaderFactory<>::Create(Response->GetContentAsString());
+	if (FJsonSerializer::Deserialize(JsonReader, JsonObject))
+	{
+		if (ContainsError(JsonObject))
+		{
+			return;
+		}
+	}
+	APlayerController* LocalPlayerController = GEngine->GetFirstLocalPlayerController(GetWorld());
+	if (IHUDManagement* HUDManagement = Cast<IHUDManagement>(LocalPlayerController->GetHUD()))
+	{
+		HUDManagement->OnSignOut();
+	}
+}
+
 void UPortalManager::QuitGame()
 {
 	APlayerController* LocalPlayerController = GEngine->GetFirstLocalPlayerController(GetWorld());

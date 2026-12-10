@@ -88,6 +88,7 @@ void FDSSignUpResponse::Dump() const
 void FDSInitiateAuthResponse::Dump() const
 {
 	UE_LOG(LogDedicatedServers, Log, TEXT("FDSSignUpResponse Details:"));
+	UE_LOG(LogDedicatedServers, Log, TEXT("Email: %s"), *Email);
 	AuthenticationResult.Dump();
 }
 

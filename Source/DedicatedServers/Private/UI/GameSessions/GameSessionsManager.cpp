@@ -11,6 +11,7 @@
 #include "Interfaces/IHttpResponse.h"
 #include "Kismet/GameplayStatics.h"
 #include "UI/HTTP/HTTPRequestTypes.h"
+#include "Player/DSLocalPlayerSubsystem.h"
 
 void UGameSessionsManager::JoinGameSession()
 {
@@ -26,6 +27,14 @@ void UGameSessionsManager::JoinGameSession()
 	Request->SetURL(APIUrl);
 	Request->SetVerb(TEXT("POST"));
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+	
+	UDSLocalPlayerSubsystem* LocalPlayerSubsystem = GetLocalPlayerSubsystem();
+	if (IsValid(LocalPlayerSubsystem))
+	{
+		const FDSAuthenticationResult AuthResult = LocalPlayerSubsystem->GetAuthResult();
+		Request->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + AuthResult.AccessToken);
+	}
+	
 	Request->ProcessRequest();
 }
 
