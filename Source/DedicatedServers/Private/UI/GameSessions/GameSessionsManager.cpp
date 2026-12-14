@@ -93,10 +93,11 @@ void UGameSessionsManager::CreatePlayerSession_Response(FHttpRequestPtr Request,
 			LocalPlayerController->SetShowMouseCursor(false);
 		}
 		
+		const FString Options = FString::Printf(TEXT("?PlayerSessionId=%s?Username=%s"), *PlayerSession.PlayerSessionId, *PlayerSession.PlayerId);
 		
 		const FString IpAndPort = PlayerSession.IpAddress + TEXT(":") + FString::FromInt(PlayerSession.Port);
 		const FName Address(*IpAndPort);
-		UGameplayStatics::OpenLevel(this, Address);
+		UGameplayStatics::OpenLevel(this, Address, true, Options);
 	}
 }
 
@@ -120,7 +121,11 @@ void UGameSessionsManager::HandleGameSessionStatus(const FString& Status, const 
 	if (Status.Equals(TEXT("ACTIVE"), ESearchCase::IgnoreCase))
 	{
 		BroadcastJoinGameSessionMessage.Broadcast(TEXT("Successfully joined game session. Creating a player session..."), true);
-		TryCreatePlayerSession(GetUniquePlayerId(), SessionId);
+		
+		if (UDSLocalPlayerSubsystem* UDSLocalPlayerSubsystem = GetLocalPlayerSubsystem(); IsValid(UDSLocalPlayerSubsystem))
+		{
+			TryCreatePlayerSession(GetUniquePlayerId(), SessionId);
+		}
 	}
 	else if (Status.Equals(TEXT("ACTIVATING"), ESearchCase::IgnoreCase))
 	{

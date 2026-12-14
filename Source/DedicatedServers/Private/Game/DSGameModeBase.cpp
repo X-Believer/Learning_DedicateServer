@@ -3,6 +3,7 @@
 
 #include "Game/DSGameModeBase.h"
 
+#include "aws/gamelift/server/GameLiftServerAPI.h"
 #include "Kismet/GameplayStatics.h"
 #include "Player/DSPlayerController.h"
 
@@ -10,7 +11,6 @@ void ADSGameModeBase::StartCountdownTimer(FCountdownTimerHandle& CountdownTimerH
 {
 	CountdownTimerHandle.TimerFinishedDelegate.BindWeakLambda(this, [&]()
 	{
-		StopCountdownTimer(CountdownTimerHandle);
 		OnCountdownTimerFinished(CountdownTimerHandle.Type);
 	});
 	
@@ -84,4 +84,18 @@ void ADSGameModeBase::TrySeamlessTravel(TSoftObjectPtr<UWorld> DestinationMap)
     {
     	GetWorld()->ServerTravel(MapName);
     }
+}
+
+void ADSGameModeBase::RemovePlayerSession(AController* Exiting)
+{
+	ADSPlayerController* ExitingPlayerController = Cast<ADSPlayerController>(Exiting);
+	if (!ExitingPlayerController) return;
+	
+#if WITH_GAMELIFT
+	const FString PlayerSessionId = ExitingPlayerController->PlayerSessionId;
+	if (!PlayerSessionId.IsEmpty())
+	{
+		Aws::GameLift::Server::RemovePlayerSession(TCHAR_TO_ANSI(*PlayerSessionId));
+	}
+#endif
 }

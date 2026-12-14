@@ -6,6 +6,8 @@
 ADSPlayerController::ADSPlayerController()
 {
 	SingleTripTime = 0.0f;
+	Username = TEXT("");
+	PlayerSessionId = TEXT("");
 }
 
 void ADSPlayerController::ReceivedPlayer()

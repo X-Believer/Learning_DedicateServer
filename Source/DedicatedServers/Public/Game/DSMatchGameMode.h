@@ -17,6 +17,8 @@ class DEDICATEDSERVERS_API ADSMatchGameMode : public ADSGameModeBase
 public:
 	ADSMatchGameMode();
 	virtual void PostLogin(APlayerController* NewPlayer) override;
+	virtual void Logout(AController* Exiting) override;
+	virtual void InitSeamlessTravelPlayer(AController* NewController) override;
 	
 	UPROPERTY()
 	EMatchStatus MatchStatus;

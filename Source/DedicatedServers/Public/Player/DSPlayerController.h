@@ -38,6 +38,12 @@ public:
 	UPROPERTY(BlueprintAssignable)
 	FOnTimerStateChangedDelegate OnTimerStopped;
 	
+	UPROPERTY(BlueprintReadOnly)
+	FString Username;
+	
+	UPROPERTY(BlueprintReadOnly)
+	FString PlayerSessionId;
+	
 protected:
 	
 	virtual void BeginPlay() override;

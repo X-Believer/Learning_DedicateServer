@@ -1,5 +1,5 @@
 param(
-    [string]$ArchiveDirectory = (Join-Path $PSScriptRoot 'Build\Build_3\Client')
+    [string]$ArchiveDirectory = (Join-Path $PSScriptRoot 'Build\Build_5\Client')
 )
 
 $project = Join-Path $PSScriptRoot 'FPSTemplate.uproject'
