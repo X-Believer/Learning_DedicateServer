@@ -32,7 +32,7 @@ void UGameSessionsManager::JoinGameSession()
 	if (IsValid(LocalPlayerSubsystem))
 	{
 		const FDSAuthenticationResult AuthResult = LocalPlayerSubsystem->GetAuthResult();
-		Request->SetHeader(TEXT("Authorization"), TEXT("Bearer ") + AuthResult.AccessToken);
+		Request->SetHeader(TEXT("Authorization"), AuthResult.AccessToken);
 	}
 	
 	Request->ProcessRequest();
