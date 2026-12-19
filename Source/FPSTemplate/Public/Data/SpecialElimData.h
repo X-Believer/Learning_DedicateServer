@@ -17,6 +17,9 @@ struct FSpecialElimInfo
 	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
 	FString ElimMessage = FString();
+	
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
+	FString CarrerPageAchievementName = FString();
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
 	TObjectPtr<UTexture2D> ElimIcon = nullptr;

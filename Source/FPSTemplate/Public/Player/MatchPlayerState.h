@@ -3,8 +3,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/PlayerState.h"
 #include "Data/SpecialElimData.h"
+#include "Player/DS_MatchPlayerState.h"
 
 #include "MatchPlayerState.generated.h"
 
@@ -16,11 +16,12 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnScoreChanged, int32, NewScore);
  * 
  */
 UCLASS()
-class FPSTEMPLATE_API AMatchPlayerState : public APlayerState
+class FPSTEMPLATE_API AMatchPlayerState : public ADS_MatchPlayerState
 {
 	GENERATED_BODY()
 public:
 	AMatchPlayerState();
+	virtual void OnMatchEnded(const FString& Username) override;
 
 	void AddScoredElim();
 	void AddDefeat();

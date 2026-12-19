@@ -5,6 +5,7 @@
 
 #include "Components/Button.h"
 #include "Components/WidgetSwitcher.h"
+#include "UI/GameStats/GameStatsManager.h"
 #include "UI/Portal/Dashboard/CareerPage.h"
 #include "UI/Portal/Dashboard/GamePage.h"
 #include "UI/Portal/Dashboard/LeaderboardPage.h"
@@ -12,6 +13,11 @@
 void UDashboardOverlay::NativeConstruct()
 {
 	Super::NativeConstruct();
+	
+	GameStatsManager = NewObject<UGameStatsManager>(this, GameStatsManagerClass);
+	EnableAllButtons();
+	GameStatsManager->OnRetrieveMatchStatsResponseReceived.AddDynamic(CareerPage, &UCareerPage::OnRetrieveMatchStatsResponse);
+	GameStatsManager->RetrieveMatchStatsStatusMessage.AddDynamic(CareerPage, &UCareerPage::SetStatusMessage);
 	
 	GameButton->OnClicked.AddDynamic(this, &UDashboardOverlay::ShowGamePage);
 	CareerButton->OnClicked.AddDynamic(this, &UDashboardOverlay::ShowCareerPage);
@@ -22,15 +28,29 @@ void UDashboardOverlay::NativeConstruct()
 
 void UDashboardOverlay::ShowGamePage()
 {
+	EnableAllButtons();
+	GameButton->SetIsEnabled(false);
 	WidgetSwitcher->SetActiveWidget(GamePage);
 }
 
 void UDashboardOverlay::ShowCareerPage()
 {
+	EnableAllButtons();
+	CareerButton->SetIsEnabled(false);
 	WidgetSwitcher->SetActiveWidget(CareerPage);
 }
 
 void UDashboardOverlay::ShowLeaderboardPage()
 {
+	EnableAllButtons();
+	LeaderboardButton->SetIsEnabled(false);
 	WidgetSwitcher->SetActiveWidget(LeaderboardPage);
+	GameStatsManager->RetrieveMatchStats();
+}
+
+void UDashboardOverlay::EnableAllButtons()
+{
+	GameButton->SetIsEnabled(true);
+	CareerButton->SetIsEnabled(true);
+	LeaderboardButton->SetIsEnabled(true);
 }

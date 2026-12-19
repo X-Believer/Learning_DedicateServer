@@ -4,6 +4,7 @@
 #include "Game/DSMatchGameMode.h"
 
 #include "Player/DSPlayerController.h"
+#include "Player/DS_MatchPlayerState.h"
 
 ADSMatchGameMode::ADSMatchGameMode()
 {
@@ -58,6 +59,7 @@ void ADSMatchGameMode::OnCountdownTimerFinished(ECountdownTimerType Type)
 		MatchStatus = EMatchStatus::PostMatch;
 		StartCountdownTimer(PostMatchTimer);
 		SetClientInputEnabled(false);
+		OnMatchEnded();
 	}
 	else if (Type == ECountdownTimerType::PostMatchCountdown)
 	{
@@ -75,6 +77,20 @@ void ADSMatchGameMode::SetClientInputEnabled(bool bEnabled)
 		if (ADSPlayerController* DSPlayerController = Cast<ADSPlayerController>(PlayerController))
 		{
 			DSPlayerController->ClientSetInputEnabled(bEnabled);
+		}
+	}
+}
+
+void ADSMatchGameMode::OnMatchEnded()
+{
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (ADSPlayerController* DSPlayerController = Cast<ADSPlayerController>(It->Get()); IsValid(DSPlayerController))
+		{
+			if (ADS_MatchPlayerState* MatchPlayerState = DSPlayerController->GetPlayerState<ADS_MatchPlayerState>(); IsValid(MatchPlayerState))
+			{
+				MatchPlayerState->OnMatchEnded(DSPlayerController->Username);
+			}
 		}
 	}
 }

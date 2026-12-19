@@ -2,3 +2,27 @@
 
 
 #include "UI/Portal/Dashboard/CareerPage.h"
+
+#include "Components/TextBlock.h"
+#include "UI/HTTP/HTTPRequestTypes.h"
+
+void UCareerPage::NativeConstruct()
+{
+	Super::NativeConstruct();
+	
+	TextBlock_Username->SetText(FText::GetEmpty());
+	TextBlock_Wins->SetText(FText::AsNumber(0));
+	TextBlock_Losses->SetText(FText::AsNumber(0));
+}
+
+void UCareerPage::OnRetrieveMatchStatsResponse(const FDSRetrieveMatchStatsResponse& Response)
+{
+	TextBlock_Username->SetText(FText::FromString(Response.username));
+	TextBlock_Wins->SetText(FText::AsNumber(Response.matchWins));
+	TextBlock_Losses->SetText(FText::AsNumber(Response.matchLosses));
+}
+
+void UCareerPage::SetStatusMessage(const FString& Message, bool bShouldResetWidgets)
+{
+	TextBlock_StatusMessage->SetText(FText::FromString(Message));
+}
