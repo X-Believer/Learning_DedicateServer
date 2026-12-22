@@ -18,6 +18,8 @@ void UDashboardOverlay::NativeConstruct()
 	EnableAllButtons();
 	GameStatsManager->OnRetrieveMatchStatsResponseReceived.AddDynamic(CareerPage, &UCareerPage::OnRetrieveMatchStatsResponse);
 	GameStatsManager->RetrieveMatchStatsStatusMessage.AddDynamic(CareerPage, &UCareerPage::SetStatusMessage);
+	GameStatsManager->OnRetrieveLeaderboard.AddDynamic(LeaderboardPage, &ULeaderboardPage::PopulateLeaderboard);
+	GameStatsManager->RetrieveLeaderboardStatusMessage.AddDynamic(LeaderboardPage, &ULeaderboardPage::SetStatusMessage);
 	
 	GameButton->OnClicked.AddDynamic(this, &UDashboardOverlay::ShowGamePage);
 	CareerButton->OnClicked.AddDynamic(this, &UDashboardOverlay::ShowCareerPage);
@@ -38,6 +40,7 @@ void UDashboardOverlay::ShowCareerPage()
 	EnableAllButtons();
 	CareerButton->SetIsEnabled(false);
 	WidgetSwitcher->SetActiveWidget(CareerPage);
+	GameStatsManager->RetrieveMatchStats();
 }
 
 void UDashboardOverlay::ShowLeaderboardPage()
@@ -45,7 +48,7 @@ void UDashboardOverlay::ShowLeaderboardPage()
 	EnableAllButtons();
 	LeaderboardButton->SetIsEnabled(false);
 	WidgetSwitcher->SetActiveWidget(LeaderboardPage);
-	GameStatsManager->RetrieveMatchStats();
+	GameStatsManager->RetrieveLeaderboard();
 }
 
 void UDashboardOverlay::EnableAllButtons()

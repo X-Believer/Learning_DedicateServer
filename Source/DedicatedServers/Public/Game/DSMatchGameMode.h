@@ -6,6 +6,7 @@
 #include "DSGameModeBase.h"
 #include "DSMatchGameMode.generated.h"
 
+class UGameStatsManager;
 /**
  * 
  */
@@ -19,12 +20,16 @@ public:
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Logout(AController* Exiting) override;
 	virtual void InitSeamlessTravelPlayer(AController* NewController) override;
+	void UpdateLeaderboard(const TArray<FString>& LeaderIds);
 	
 	UPROPERTY()
 	EMatchStatus MatchStatus;
+		
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameStatsManager> GameStatsManagerClass;
 	
 protected:
-	
+	virtual void BeginPlay() override;
 	virtual void OnCountdownTimerFinished(ECountdownTimerType Type) override;
 	
 	UPROPERTY(EditDefaultsOnly)
@@ -40,5 +45,14 @@ protected:
 	TSoftObjectPtr<UWorld> LobbyMap;
 	
 	void SetClientInputEnabled(bool bEnabled);
-	void OnMatchEnded();
+	void EndMatchForPlayerStates();
+	virtual void OnMatchEnded();
+	
+	UFUNCTION()
+	void OnLeaderboardUpdated();
+	
+private:
+	
+	UPROPERTY()
+	TObjectPtr<UGameStatsManager> GameStatsManager;
 };

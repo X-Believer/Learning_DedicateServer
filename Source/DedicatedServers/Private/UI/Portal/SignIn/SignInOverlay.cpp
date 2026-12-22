@@ -7,6 +7,7 @@
 #include "Components/EditableTextBox.h"
 #include "Components/TextBlock.h"
 #include "Components/WidgetSwitcher.h"
+#include "Player/DSLocalPlayerSubsystem.h"
 #include "UI/API/GameSessions/JoinGame.h"
 #include "UI/Portal/PortalManager.h"
 #include "UI/Portal/SignIn/ConfirmSignUpPage.h"
@@ -36,6 +37,23 @@ void USignInOverlay::NativeConstruct()
 	PortalManager->ConfirmSignUpStatusMessageDelegate.AddDynamic(ConfirmSignUpPage, &UConfirmSignUpPage::UpdateStatusMessage);
 	
 	SuccessConfirmedPage->Button_Ok->OnClicked.AddDynamic(this, &ThisClass::ShowSignInPage);
+	
+	ShowSignInPage();
+	
+}
+
+void USignInOverlay::AutoSignIn()
+{
+	if (UDSLocalPlayerSubsystem* LocalPlayerSubsystem = PortalManager->GetLocalPlayerSubsystem())
+	{
+		const FString& Username = LocalPlayerSubsystem->Username;
+		const FString& Password = LocalPlayerSubsystem->Password;
+		if (!Username.IsEmpty() && !Password.IsEmpty())
+		{
+			SignInPage->Button_SignIn->SetIsEnabled(false);
+			PortalManager->SignIn(Username, Password);
+		}
+	}
 }
 
 void USignInOverlay::ShowSignInPage()
@@ -66,6 +84,10 @@ void USignInOverlay::SignInButtonClicked()
 {
 	const FString Username = SignInPage->TextBox_UserName->GetText().ToString();
 	const FString Password = SignInPage->TextBox_Password->GetText().ToString();
+	if (UDSLocalPlayerSubsystem* LocalPlayerSubsystem = PortalManager->GetLocalPlayerSubsystem())
+	{
+		LocalPlayerSubsystem->Password = Password;
+	}
 	PortalManager->SignIn(Username, Password);
 }
 

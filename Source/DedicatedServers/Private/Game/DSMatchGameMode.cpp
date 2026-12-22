@@ -5,6 +5,7 @@
 
 #include "Player/DSPlayerController.h"
 #include "Player/DS_MatchPlayerState.h"
+#include "UI/GameStats/GameStatsManager.h"
 
 ADSMatchGameMode::ADSMatchGameMode()
 {
@@ -40,6 +41,14 @@ void ADSMatchGameMode::InitSeamlessTravelPlayer(AController* NewController)
 		MatchStatus = EMatchStatus::PreMatch;
 		StartCountdownTimer(PreMatchTimer);
 	}
+}
+
+void ADSMatchGameMode::BeginPlay()
+{
+	Super::BeginPlay();
+	
+	GameStatsManager = NewObject<UGameStatsManager>(this, GameStatsManagerClass);
+	GameStatsManager->OnUpdateLeaderboardSucceeded.AddDynamic(this, &ADSMatchGameMode::OnLeaderboardUpdated);
 }
 
 void ADSMatchGameMode::OnCountdownTimerFinished(ECountdownTimerType Type)
@@ -81,7 +90,7 @@ void ADSMatchGameMode::SetClientInputEnabled(bool bEnabled)
 	}
 }
 
-void ADSMatchGameMode::OnMatchEnded()
+void ADSMatchGameMode::EndMatchForPlayerStates()
 {
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
@@ -92,5 +101,23 @@ void ADSMatchGameMode::OnMatchEnded()
 				MatchPlayerState->OnMatchEnded(DSPlayerController->Username);
 			}
 		}
+	}
+}
+
+void ADSMatchGameMode::OnMatchEnded()
+{
+	
+}
+
+void ADSMatchGameMode::OnLeaderboardUpdated()
+{
+	EndMatchForPlayerStates();
+}
+
+void ADSMatchGameMode::UpdateLeaderboard(const TArray<FString>& LeaderIds)
+{
+	if (IsValid(GameStatsManager))
+	{
+		GameStatsManager->UpdateLeaderboard(LeaderIds);
 	}
 }

@@ -285,6 +285,12 @@ void UPortalManager::SignOut_Response(FHttpRequestPtr Request, FHttpResponsePtr 
 			return;
 		}
 	}
+	if (UDSLocalPlayerSubsystem* LocalPlayerSubsystem = GetLocalPlayerSubsystem(); IsValid(LocalPlayerSubsystem))
+	{
+		LocalPlayerSubsystem->Username.Empty();
+		LocalPlayerSubsystem->Email.Empty();
+		LocalPlayerSubsystem->Password.Empty();
+	}
 	APlayerController* LocalPlayerController = GEngine->GetFirstLocalPlayerController(GetWorld());
 	if (IHUDManagement* HUDManagement = Cast<IHUDManagement>(LocalPlayerController->GetHUD()))
 	{

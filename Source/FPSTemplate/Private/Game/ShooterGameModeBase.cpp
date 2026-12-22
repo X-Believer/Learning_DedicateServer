@@ -3,9 +3,12 @@
 
 #include "Game/ShooterGameModeBase.h"
 
+#include "Game/MatchGameState.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
+#include "Player/DSPlayerController.h"
+#include "Player/MatchPlayerState.h"
 
 AShooterGameModeBase::AShooterGameModeBase()
 {
@@ -54,4 +57,23 @@ void AShooterGameModeBase::RequestRespawn(ACharacter* ElimmedCharacter, AControl
 		int32 Selection = FMath::RandRange(0, PlayerStarts.Num() - 1);
 		RestartPlayerAtPlayerStart(ElimmedController, PlayerStarts[Selection]);
 	}
+}
+
+void AShooterGameModeBase::OnMatchEnded()
+{
+	Super::OnMatchEnded();
+
+	TArray<FString> LeaderIds;
+	if (AMatchGameState* MatchGameState = GetGameState<AMatchGameState>())
+	{
+		TArray<AMatchPlayerState*> Leaders = MatchGameState->GetLeaders();
+		for (AMatchPlayerState* Leader : Leaders)
+		{
+			if (ADSPlayerController* LeaderController = Cast<ADSPlayerController>(Leader->GetPlayerController()))
+			{
+				LeaderIds.Add(LeaderController->Username);
+			}
+		}
+	}
+	UpdateLeaderboard(LeaderIds);
 }

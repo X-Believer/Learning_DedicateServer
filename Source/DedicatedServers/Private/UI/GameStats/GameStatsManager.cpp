@@ -96,3 +96,106 @@ void UGameStatsManager::RetrieveMatchStats_Response(FHttpRequestPtr Request, FHt
 		RetrieveMatchStatsStatusMessage.Broadcast(TEXT(""), false);
 	}
 }
+
+void UGameStatsManager::UpdateLeaderboard(const TArray<FString>& WinnerUsernames)
+{
+    check(APIData);
+    
+    TSharedRef<IHttpRequest> Request = FHttpModule::Get().CreateRequest();
+    const FString ApiUrl = APIData->GetAPIEndPoint(DedicatedServersTags::GameStatsAPI::UpdateLeaderboard);
+    Request->OnProcessRequestComplete().BindUObject(this, &UGameStatsManager::UpdateLeaderboard_Response);
+    Request->SetURL(ApiUrl);
+    Request->SetVerb(TEXT("POST"));
+    Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+	
+	TSharedPtr<FJsonObject> JsonObject = MakeShareable<FJsonObject>(new FJsonObject());
+	TArray<TSharedPtr<FJsonValue>> PlayerIdJsonArray;
+	
+	for (const FString& PlayerId : WinnerUsernames)
+	{
+		PlayerIdJsonArray.Add(MakeShareable(new FJsonValueString(PlayerId)));
+	}
+	JsonObject->SetArrayField(TEXT("playerIds"), PlayerIdJsonArray);
+	FString Content;
+	TSharedRef<TJsonWriter<>> JsonWriter = TJsonWriterFactory<>::Create(&Content);
+	FJsonSerializer::Serialize(JsonObject.ToSharedRef(), JsonWriter);
+	
+    Request->SetContentAsString(Content);
+    Request->ProcessRequest();
+}
+
+void UGameStatsManager::UpdateLeaderboard_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful)
+{
+	if (!bWasSuccessful)
+	{
+		return;
+	}
+	TSharedPtr<FJsonObject> JsonObject;
+	TSharedRef<TJsonReader<>> JsonReader = TJsonReaderFactory<>::Create(Response->GetContentAsString());
+	if (FJsonSerializer::Deserialize(JsonReader, JsonObject))
+	{
+		if (ContainsError(JsonObject))
+		{
+			return;
+		}
+	}
+	OnUpdateLeaderboardSucceeded.Broadcast();
+}
+
+void UGameStatsManager::RetrieveLeaderboard()
+{
+	RetrieveLeaderboardStatusMessage.Broadcast(TEXT("Retrieving leaderboard..."), false);
+	TSharedRef<IHttpRequest> Request = FHttpModule::Get().CreateRequest();
+	const FString ApiUrl = APIData->GetAPIEndPoint(DedicatedServersTags::GameStatsAPI::RetrieveLeaderboard);
+	Request->OnProcessRequestComplete().BindUObject(this, &UGameStatsManager::RetrieveLeaderboard_Response);
+	Request->SetURL(ApiUrl);
+	Request->SetVerb(TEXT("GET"));
+	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+	Request->ProcessRequest();
+}
+
+void UGameStatsManager::RetrieveLeaderboard_Response(FHttpRequestPtr Request, FHttpResponsePtr Response, bool bWasSuccessful)
+{
+	if (!bWasSuccessful)
+	{
+		RetrieveLeaderboardStatusMessage.Broadcast(TEXT("Failed to retrieve leaderboard."), false);
+		UE_LOG(LogDedicatedServers, Error, TEXT("Failed to retrieve leaderboard: %s"), *Request->GetURL());
+		return;
+	}
+	
+	TArray<FDSLeaderboardItem> LeaderboardItems;
+	const FString ResponseContent = Response->GetContentAsString();
+	TSharedRef<TJsonReader<>> JsonReader = TJsonReaderFactory<>::Create(ResponseContent);
+	TSharedPtr<FJsonObject> JsonObject;
+	if (FJsonSerializer::Deserialize(JsonReader, JsonObject))
+	{
+		if (ContainsError(JsonObject))
+		{
+			RetrieveLeaderboardStatusMessage.Broadcast(TEXT("Failed to retrieve leaderboard."), false);
+			return;
+		}
+		const TArray<TSharedPtr<FJsonValue>>* LeaderboardJsonArray;
+		if (JsonObject->TryGetArrayField(TEXT("Leaderboard"), LeaderboardJsonArray))
+		{
+			for (const TSharedPtr<FJsonValue>& LeaderboardItemValue : *LeaderboardJsonArray)
+			{
+				const TSharedPtr<FJsonObject> LeaderboardItemObject = LeaderboardItemValue->AsObject();
+				if (LeaderboardItemObject.IsValid())
+				{
+					FDSLeaderboardItem LeaderboardItem;
+					if (FJsonObjectConverter::JsonObjectToUStruct(LeaderboardItemObject.ToSharedRef(), &LeaderboardItem))
+					{
+						LeaderboardItems.Add(LeaderboardItem);
+					}
+					else
+					{
+						UE_LOG(LogDedicatedServers, Error, TEXT("Failed to convert leaderboard item JSON to struct."));
+					}
+				}
+			}
+		}
+	}
+	OnRetrieveLeaderboard.Broadcast(LeaderboardItems);
+	RetrieveLeaderboardStatusMessage.Broadcast(TEXT(""), false);
+}
+
